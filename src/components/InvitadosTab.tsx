@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { PlusCircle, Trash2 } from "lucide-react";
+import { supabase } from "../lib/supabaseClient";
 
 interface Invitado {
   id: number;
@@ -13,12 +14,8 @@ interface Invitado {
 }
 
 const InvitadosTab = () => {
-  const [invitados, setInvitados] = useState<Invitado[]>([
-    { id: 1, nombre: "María García", tipo: "Familia novia", email: "maria@email.com", telefono: "555-1234", confirmacion: "Confirmado" },
-    { id: 2, nombre: "Juan Pérez", tipo: "Amigos novio", email: "juan@email.com", telefono: "555-5678", confirmacion: "Pendiente" },
-    { id: 3, nombre: "Ana López", tipo: "Familia novia", email: "ana@email.com", telefono: "555-9012", confirmacion: "Confirmado" }
-  ]);
-
+  const [invitados, setInvitados] = useState<Invitado[]>([]);
+  const [loading, setLoading] = useState(false);
   const [invitadoForm, setInvitadoForm] = useState({
     nombre: "",
     tipo: "Familia novia",
@@ -27,6 +24,62 @@ const InvitadosTab = () => {
     confirmacion: "Pendiente",
   });
 
+  // 📥 Obtener invitados al cargar
+  useEffect(() => {
+    const fetchInvitados = async () => {
+      setLoading(true);
+      const { data, error } = await supabase.from("invitados").select("*");
+
+      if (error) {
+        console.error("Error al cargar invitados:", error.message);
+      } else if (data) {
+        setInvitados(data as Invitado[]);
+      }
+      setLoading(false);
+    };
+
+    fetchInvitados();
+  }, []);
+
+  // ➕ Agregar invitado
+  const agregarInvitado = async () => {
+    if (!invitadoForm.nombre.trim()) return;
+
+    const { data, error } = await supabase
+      .from("invitados")
+      .insert([invitadoForm])
+      .select();
+
+    if (error) {
+      console.error("Error al agregar invitado:", error.message);
+      return;
+    }
+
+    if (data && data.length > 0) {
+      setInvitados([...invitados, data[0] as Invitado]);
+      setInvitadoForm({
+        nombre: "",
+        tipo: "Familia novia",
+        email: "",
+        telefono: "",
+        confirmacion: "Pendiente",
+      });
+    }
+  };
+
+  // 🗑 Eliminar invitado
+  const eliminarInvitado = async (id: number) => {
+    const { error } = await supabase.from("invitados").delete().eq("id", id);
+
+    if (error) {
+      console.error("Error al eliminar invitado:", error.message);
+      return;
+    }
+
+    setInvitados(invitados.filter((i) => i.id !== id));
+  };
+
+  // 📊 Stats
   const totalInvitados = invitados.length;
   const invitadosConfirmados = useMemo(
     () => invitados.filter((i) => i.confirmacion === "Confirmado").length,
@@ -37,28 +90,11 @@ const InvitadosTab = () => {
     [invitados]
   );
 
-  const agregarInvitado = () => {
-    if (!invitadoForm.nombre.trim()) return;
-    const nuevo: Invitado = {
-      id: Date.now(),
-      ...invitadoForm,
-    };
-    setInvitados([...invitados, nuevo]);
-    setInvitadoForm({
-      nombre: "",
-      tipo: "Familia novia",
-      email: "",
-      telefono: "",
-      confirmacion: "Pendiente",
-    });
-  };
-
-  const eliminarInvitado = (id: number) => {
-    setInvitados(invitados.filter((i) => i.id !== id));
-  };
-
   return (
     <div className="p-8">
+      {/* Estado de carga */}
+      {loading && <p className="mb-4 text-gray-500">Cargando invitados...</p>}
+
       {/* Tarjetas resumen */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-gradient-to-br from-blue-200 to-indigo-200 p-6 rounded-2xl text-center shadow-lg">
@@ -94,56 +130,50 @@ const InvitadosTab = () => {
             onChange={(e) => setInvitadoForm({ ...invitadoForm, tipo: e.target.value })}
             className="p-3 border border-amber-300 rounded-xl bg-white/70 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all"
           >
-            <option value="Familia novia">Familia novia</option>
-            <option value="Familia novio">Familia novio</option>
-            <option value="Amigos novia">Amigos novia</option>
-            <option value="Amigos novio">Amigos novio</option>
-            <option value="Trabajo">Trabajo</option>
-            <option value="Otros">Otros</option>
+            <option>Familia novia</option>
+            <option>Familia novio</option>
+            <option>Amigos novia</option>
+            <option>Amigos novio</option>
           </select>
           <input
             type="email"
-            placeholder="Email"
+            placeholder="Correo electrónico"
             value={invitadoForm.email}
             onChange={(e) => setInvitadoForm({ ...invitadoForm, email: e.target.value })}
             className="p-3 border border-amber-300 rounded-xl bg-white/70 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all"
           />
           <input
-            type="tel"
+            type="text"
             placeholder="Teléfono"
             value={invitadoForm.telefono}
             onChange={(e) => setInvitadoForm({ ...invitadoForm, telefono: e.target.value })}
             className="p-3 border border-amber-300 rounded-xl bg-white/70 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all"
           />
-          <select
-            value={invitadoForm.confirmacion}
-            onChange={(e) => setInvitadoForm({ ...invitadoForm, confirmacion: e.target.value })}
-            className="p-3 border border-amber-300 rounded-xl bg-white/70 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all"
-          >
-            <option value="Pendiente">Pendiente</option>
-            <option value="Confirmado">Confirmado</option>
-            <option value="No asiste">No asiste</option>
-          </select>
         </div>
         <button
           onClick={agregarInvitado}
-          className="bg-gradient-to-r from-blue-400 to-indigo-500 text-white px-6 py-3 rounded-xl font-semibold hover:from-blue-500 hover:to-indigo-600 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105"
+          className="px-6 py-3 bg-amber-500 text-white rounded-xl hover:bg-amber-600 transition-all"
         >
           Agregar
         </button>
       </div>
 
       {/* Lista de invitados */}
-      <div className="space-y-3">
-        {invitados.map((inv) => (
-          <div key={inv.id} className="flex justify-between items-center p-4 bg-white border border-gray-200 rounded-xl shadow-sm">
+      <div className="space-y-4">
+        {invitados.map((i) => (
+          <div
+            key={i.id}
+            className="flex items-center justify-between bg-white p-4 rounded-xl border shadow"
+          >
             <div>
-              <p className="font-semibold">{inv.nombre}</p>
-              <p className="text-sm text-gray-600">{inv.tipo} · {inv.email} · {inv.telefono}</p>
-              <p className="text-sm text-gray-500">Estado: {inv.confirmacion}</p>
+              <p className="font-semibold">{i.nombre}</p>
+              <p className="text-sm text-gray-500">{i.tipo} - {i.confirmacion}</p>
             </div>
-            <button onClick={() => eliminarInvitado(inv.id)} className="text-red-500 hover:text-red-700">
-              <Trash2 size={20}/>
+            <button
+              onClick={() => eliminarInvitado(i.id)}
+              className="text-red-500 hover:text-red-700"
+            >
+              <Trash2 className="w-5 h-5" />
             </button>
           </div>
         ))}
