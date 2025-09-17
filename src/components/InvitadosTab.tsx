@@ -133,7 +133,7 @@ const InvitadosTab = () => {
             <option>Familia novia</option>
             <option>Familia novio</option>
             <option>Amigos novia</option>
-            <option>Amigos novio</option>
+            <option>Amigos novios</option>
           </select>
           <input
             type="email"
